@@ -9,14 +9,14 @@ import android.service.notification.StatusBarNotification
 class WatchListenerService : NotificationListenerService() {
     private val callbacks = mutableMapOf<String, MediaController.Callback>()
     override fun onListenerConnected() {
-        super.onListenerConnected()
+        try { super.onListenerConnected() } catch (_: Throwable) {}
         LogStore.append(this, "Η υπηρεσία συνδέθηκε. Περιμένω αναπαραγωγή από Netflix / Magenta TV.")
         val manager = getSystemService(MediaSessionManager::class.java)
         val component = ComponentName(this, WatchListenerService::class.java)
         try {
             manager.addOnActiveSessionsChangedListener({ controllers -> watchAll(controllers ?: emptyList()) }, component)
             watchAll(manager.getActiveSessions(component))
-        } catch (e: Exception) { LogStore.append(this, "Σφάλμα MediaSession: ${e.message}") }
+        } catch (e: Throwable) { LogStore.append(this, "Σφάλμα MediaSession: ${e.message}") }
     }
     override fun onListenerDisconnected() { LogStore.append(this, "Η υπηρεσία αποσυνδέθηκε."); super.onListenerDisconnected() }
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -38,7 +38,7 @@ class WatchListenerService : NotificationListenerService() {
                     override fun onPlaybackStateChanged(state: PlaybackState?) { logController(controller, "αλλαγή κατάστασης") }
                 }
                 callbacks[pkg] = callback
-                try { controller.registerCallback(callback) } catch (_: Exception) {}
+                try { controller.registerCallback(callback) } catch (_: Throwable) {}
             }
         }
     }
