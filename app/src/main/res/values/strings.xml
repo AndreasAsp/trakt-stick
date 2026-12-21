@@ -1,1 +1,1 @@
-<resources><string name="app_name">Trakt Stick Test</string></resources>
+<resources><string name="app_name">Trakt Stick Test</string><string name="accessibility_description">Reads visible screen text in Netflix and Magenta TV to detect what is playing for Trakt.</string></resources>

@@ -54,7 +54,7 @@ class MainActivity : Activity() {
             row.addView(b1); row.addView(b2); row.addView(b3)
             root.addView(row)
             val hint = TextView(this)
-            hint.text = "Άνοιξε Netflix ή Magenta TV, βάλε κάτι να παίζει για 1 λεπτό, γύρνα εδώ και δες αν γράφτηκε ο τίτλος."
+            hint.text = "Άνοιξε Netflix ή Magenta TV, πήγαινε στην περιγραφή της ταινίας/σειράς και βάλε κάτι να παίζει για 1 λεπτό. Μετά γύρνα εδώ.\nΑν η προσβασιμότητα δεν είναι ενεργή, μπαίνει με τις δύο εντολές adb που σου έστειλε η Muse, γιατί το στικ κρύβει τη ρύθμιση."
             hint.textSize = 17f; hint.setTextColor(Color.LTGRAY); hint.setPadding(0, 12, 0, 12)
             root.addView(hint)
             logView = TextView(this).apply { textSize = 16f; setTextColor(Color.WHITE) }
@@ -83,13 +83,14 @@ class MainActivity : Activity() {
         super.onPause()
     }
     private fun refresh() {
-        val enabled = try {
+        val notif = try {
             Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
         } catch (_: Throwable) { false }
-        statusView?.text = if (enabled)
-            "Η άδεια είναι ενεργή. Άνοιξε Netflix ή Magenta TV και βάλε κάτι να παίζει."
-        else
-            "Η άδεια ΔΕΝ φαίνεται ενεργή. Αν την έβαλες με adb, άνοιξε Netflix ή Magenta TV και βάλε κάτι να παίζει."
+        val access = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(packageName) == true
+        } catch (_: Throwable) { false }
+        statusView?.text = "Ειδοποιήσεις: " + (if (notif) "ΕΝΕΡΓΕΣ" else "ΟΧΙ") +
+            "  |  Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ — βάλε τις εντολές adb")
         logView?.text = LogStore.read(this)
     }
 }
