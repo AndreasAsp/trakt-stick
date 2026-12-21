@@ -1,18 +1,20 @@
 package gr.piso.traktstick
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 class MainActivity : Activity() {
     private var logView: TextView? = null
     private var statusView: TextView? = null
+    private var codeView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val refresher = object : Runnable {
         override fun run() {
@@ -25,54 +27,111 @@ class MainActivity : Activity() {
         try {
             val root = LinearLayout(this)
             root.orientation = LinearLayout.VERTICAL
-            root.setPadding(48, 32, 48, 32)
+            root.setPadding(48, 28, 48, 28)
             root.setBackgroundColor(Color.rgb(17, 17, 17))
-            val title = TextView(this)
-            title.text = "Trakt Stick — Δοκιμή"
-            title.textSize = 28f
-            title.setTextColor(Color.WHITE)
-            root.addView(title)
-            statusView = TextView(this).apply { textSize = 18f; setTextColor(Color.rgb(255, 204, 0)); setPadding(0, 12, 0, 12) }
+            root.addView(TextView(this).apply {
+                text = "Trakt Stick"; textSize = 28f; setTextColor(Color.WHITE)
+            })
+            statusView = TextView(this).apply {
+                textSize = 17f; setTextColor(Color.rgb(255, 204, 0)); setPadding(0, 8, 0, 8)
+            }
             root.addView(statusView)
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            val b1 = Button(this).apply {
-                text = "1. Άδεια ειδοποιήσεων"; textSize = 18f; isFocusable = true
+            root.addView(TextView(this).apply {
+                text = "Σύνδεση Trakt: 1) Στο κινητό/υπολογιστή άνοιξε trakt.tv/oauth/applications, πάτα New Application, όνομα «Trakt Stick», Redirect URI: urn:ietf:wg:oauth:2.0:oob, τσέκαρε /scrobble και /checkin αν υπάρχουν. 2) Αντίγραψε εδώ Client ID και Client Secret. 3) Πάτα Αποθήκευση, μετά Σύνδεση Trakt και βάλε τον κωδικό που θα δείξει στο trakt.tv/activate."
+                textSize = 15f; setTextColor(Color.LTGRAY)
+            })
+            val idInput = EditText(this).apply {
+                hint = "Trakt Client ID"; textSize = 16f; setTextColor(Color.WHITE)
+                setHintTextColor(Color.GRAY); isFocusable = true
+                setText(Prefs.clientId(this@MainActivity))
+            }
+            val secretInput = EditText(this).apply {
+                hint = "Trakt Client Secret"; textSize = 16f; setTextColor(Color.WHITE)
+                setHintTextColor(Color.GRAY); isFocusable = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setText(Prefs.clientSecret(this@MainActivity))
+            }
+            root.addView(idInput); root.addView(secretInput)
+            val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
+            val saveBtn = Button(this).apply {
+                text = "Αποθήκευση"; textSize = 17f; isFocusable = true
                 setOnClickListener {
-                    try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    catch (_: Throwable) { statusView?.text = "Η οθόνη άδειας δεν ανοίγει στο στικ. Η άδεια μπαίνει με την εντολή adb." }
+                    Prefs.put(this@MainActivity, "client_id", idInput.text.toString().trim())
+                    Prefs.put(this@MainActivity, "client_secret", secretInput.text.toString().trim())
+                    LogStore.append(this@MainActivity, "Αποθηκεύτηκαν τα στοιχεία Trakt API.")
+                    refresh()
                 }
             }
-            val b2 = Button(this).apply {
-                text = "2. Ανανέωση"; textSize = 18f; isFocusable = true
-                setOnClickListener { try { refresh() } catch (_: Throwable) {} }
+            val loginBtn = Button(this).apply {
+                text = "Σύνδεση Trakt"; textSize = 17f; isFocusable = true
+                setOnClickListener { startDeviceLogin() }
             }
-            val b3 = Button(this).apply {
-                text = "Καθαρισμός"; textSize = 18f; isFocusable = true
-                setOnClickListener { LogStore.clear(this@MainActivity); try { refresh() } catch (_: Throwable) {} }
+            val refreshBtn = Button(this).apply {
+                text = "Ανανέωση"; textSize = 17f; isFocusable = true
+                setOnClickListener { refresh() }
             }
-            row.addView(b1); row.addView(b2); row.addView(b3)
+            val clearBtn = Button(this).apply {
+                text = "Καθαρισμός"; textSize = 17f; isFocusable = true
+                setOnClickListener { LogStore.clear(this@MainActivity); refresh() }
+            }
+            row.addView(saveBtn); row.addView(loginBtn); row.addView(refreshBtn); row.addView(clearBtn)
             root.addView(row)
-            val hint = TextView(this)
-            hint.text = "Άνοιξε Netflix ή Magenta TV, πήγαινε στην περιγραφή της ταινίας/σειράς και βάλε κάτι να παίζει για 1 λεπτό. Μετά γύρνα εδώ.\nΑν η προσβασιμότητα δεν είναι ενεργή, μπαίνει με τις δύο εντολές adb που σου έστειλε η Muse, γιατί το στικ κρύβει τη ρύθμιση."
-            hint.textSize = 17f; hint.setTextColor(Color.LTGRAY); hint.setPadding(0, 12, 0, 12)
-            root.addView(hint)
-            logView = TextView(this).apply { textSize = 16f; setTextColor(Color.WHITE) }
+            codeView = TextView(this).apply {
+                textSize = 30f; setTextColor(Color.rgb(0, 230, 118)); setPadding(0, 10, 0, 10)
+            }
+            root.addView(codeView)
+            logView = TextView(this).apply { textSize = 15f; setTextColor(Color.WHITE) }
             val scroll = ScrollView(this)
             scroll.addView(logView)
             scroll.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
             root.addView(scroll)
             setContentView(root)
-            try { refresh() } catch (_: Throwable) {}
-            try { b2.requestFocus() } catch (_: Throwable) {}
+            refresh()
+            try { refreshBtn.requestFocus() } catch (_: Throwable) {}
         } catch (e: Throwable) {
             try {
                 val tv = TextView(this)
-                tv.text = "Trakt Stick — Δοκιμή\nΣφάλμα οθόνης: ${e.message}"
+                tv.text = "Trakt Stick\nΣφάλμα οθόνης: ${e.message}"
                 tv.textSize = 20f; tv.setTextColor(Color.WHITE); tv.setPadding(48, 48, 48, 48)
                 setContentView(tv)
             } catch (_: Throwable) {}
         }
+    }
+    private fun startDeviceLogin() {
+        if (Prefs.clientId(this).isEmpty() || Prefs.clientSecret(this).isEmpty()) {
+            codeView?.text = "Βάλε πρώτα Client ID και Secret και πάτα Αποθήκευση."
+            return
+        }
+        codeView?.text = "Ζητάω κωδικό από το Trakt…"
+        Thread {
+            try {
+                val j = TraktApi.deviceCode(this)
+                val userCode = j.optString("user_code")
+                val deviceCode = j.optString("device_code")
+                val url = j.optString("verification_url", "https://trakt.tv/activate")
+                val interval = maxOf(5, j.optInt("interval", 5))
+                val expires = j.optInt("expires_in", 600)
+                runOnUiThread {
+                    codeView?.text = "Άνοιξε $url και βάλε κωδικό: $userCode"
+                }
+                LogStore.append(this, "Trakt κωδικός σύνδεσης: $userCode στο $url")
+                val deadline = System.currentTimeMillis() + expires * 1000L
+                var ok = false
+                while (System.currentTimeMillis() < deadline) {
+                    Thread.sleep(interval * 1000L)
+                    if (TraktApi.pollToken(this, deviceCode)) { ok = true; break }
+                }
+                runOnUiThread {
+                    codeView?.text = if (ok) "✅ Συνδέθηκες στο Trakt!" else "Ο κωδικός έληξε. Πάτα ξανά Σύνδεση Trakt."
+                    refresh()
+                }
+                LogStore.append(this, if (ok) "✅ Σύνδεση Trakt ολοκληρώθηκε." else "Η σύνδεση Trakt έληξε χωρίς επιβεβαίωση.")
+                if (ok) WatchTracker.retryPending(this)
+            } catch (e: Throwable) {
+                runOnUiThread { codeView?.text = "Σφάλμα σύνδεσης: ${e.message}" }
+                LogStore.append(this, "Σφάλμα σύνδεσης Trakt: ${e.message}")
+            }
+        }.start()
     }
     override fun onResume() {
         super.onResume()
@@ -83,14 +142,13 @@ class MainActivity : Activity() {
         super.onPause()
     }
     private fun refresh() {
-        val notif = try {
-            Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
-        } catch (_: Throwable) { false }
         val access = try {
-            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(packageName) == true
+            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                ?.contains(packageName) == true
         } catch (_: Throwable) { false }
-        statusView?.text = "Ειδοποιήσεις: " + (if (notif) "ΕΝΕΡΓΕΣ" else "ΟΧΙ") +
-            "  |  Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ — βάλε τις εντολές adb")
+        statusView?.text = "Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ") +
+            "  |  Trakt: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
+            "  |  Magenta: καταγραφή στο 80%  |  Netflix: OCR δοκιμή"
         logView?.text = LogStore.read(this)
     }
 }
