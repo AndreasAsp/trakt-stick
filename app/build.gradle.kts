@@ -12,7 +12,7 @@ android {
         applicationId = "gr.piso.traktstick2"
         minSdk = 23
         targetSdk = 34
-        versionCode = 7
+        versionCode = 8
         versionName = "1.0"
     }
     signingConfigs {
@@ -34,7 +34,6 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
     kotlinOptions { jvmTarget = "1.8" }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")

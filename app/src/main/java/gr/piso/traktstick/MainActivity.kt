@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -37,33 +36,26 @@ class MainActivity : Activity() {
             }
             root.addView(statusView)
             root.addView(TextView(this).apply {
-                text = "Σύνδεση Trakt: 1) Στο κινητό/υπολογιστή άνοιξε trakt.tv/oauth/applications, πάτα New Application, όνομα «Trakt Stick», Redirect URI: urn:ietf:wg:oauth:2.0:oob, τσέκαρε /scrobble και /checkin αν υπάρχουν. 2) Αντίγραψε εδώ Client ID και Client Secret. 3) Πάτα Αποθήκευση, μετά Σύνδεση Trakt και βάλε τον κωδικό που θα δείξει στο trakt.tv/activate."
+                text = "Σύνδεση Simkl: 1) Στο κινητό/υπολογιστή άνοιξε simkl.com/settings/developer και φτιάξε εφαρμογή με όνομα «Trakt Stick». 2) Αντίγραψε εδώ το Client ID. 3) Πάτα Αποθήκευση, μετά Σύνδεση Simkl και βάλε τον κωδικό που θα δείξει στο simkl.com/pin."
                 textSize = 15f; setTextColor(Color.LTGRAY)
             })
             val idInput = EditText(this).apply {
-                hint = "Trakt Client ID"; textSize = 16f; setTextColor(Color.WHITE)
+                hint = "Simkl Client ID"; textSize = 16f; setTextColor(Color.WHITE)
                 setHintTextColor(Color.GRAY); isFocusable = true
                 setText(Prefs.clientId(this@MainActivity))
             }
-            val secretInput = EditText(this).apply {
-                hint = "Trakt Client Secret"; textSize = 16f; setTextColor(Color.WHITE)
-                setHintTextColor(Color.GRAY); isFocusable = true
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                setText(Prefs.clientSecret(this@MainActivity))
-            }
-            root.addView(idInput); root.addView(secretInput)
+            root.addView(idInput)
             val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
             val saveBtn = Button(this).apply {
                 text = "Αποθήκευση"; textSize = 17f; isFocusable = true
                 setOnClickListener {
                     Prefs.put(this@MainActivity, "client_id", idInput.text.toString().trim())
-                    Prefs.put(this@MainActivity, "client_secret", secretInput.text.toString().trim())
-                    LogStore.append(this@MainActivity, "Αποθηκεύτηκαν τα στοιχεία Trakt API.")
+                    LogStore.append(this@MainActivity, "Αποθηκεύτηκε το Simkl Client ID.")
                     refresh()
                 }
             }
             val loginBtn = Button(this).apply {
-                text = "Σύνδεση Trakt"; textSize = 17f; isFocusable = true
+                text = "Σύνδεση Simkl"; textSize = 17f; isFocusable = true
                 setOnClickListener { startDeviceLogin() }
             }
             val refreshBtn = Button(this).apply {
@@ -98,38 +90,38 @@ class MainActivity : Activity() {
         }
     }
     private fun startDeviceLogin() {
-        if (Prefs.clientId(this).isEmpty() || Prefs.clientSecret(this).isEmpty()) {
-            codeView?.text = "Βάλε πρώτα Client ID και Secret και πάτα Αποθήκευση."
+        if (Prefs.clientId(this).isEmpty()) {
+            codeView?.text = "Βάλε πρώτα το Client ID και πάτα Αποθήκευση."
             return
         }
-        codeView?.text = "Ζητάω κωδικό από το Trakt…"
+        codeView?.text = "Ζητάω κωδικό από το Simkl…"
         Thread {
             try {
-                val j = TraktApi.deviceCode(this)
+                val j = SimklApi.pinCode(this)
                 val userCode = j.optString("user_code")
-                val deviceCode = j.optString("device_code")
-                val url = j.optString("verification_url", "https://trakt.tv/activate")
+                val deviceCode = j.optString("user_code")
+                val url = j.optString("verification_url", "https://simkl.com/pin")
                 val interval = maxOf(5, j.optInt("interval", 5))
                 val expires = j.optInt("expires_in", 600)
                 runOnUiThread {
                     codeView?.text = "Άνοιξε $url και βάλε κωδικό: $userCode"
                 }
-                LogStore.append(this, "Trakt κωδικός σύνδεσης: $userCode στο $url")
+                LogStore.append(this, "Simkl κωδικός σύνδεσης: $userCode στο $url")
                 val deadline = System.currentTimeMillis() + expires * 1000L
                 var ok = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(interval * 1000L)
-                    if (TraktApi.pollToken(this, deviceCode)) { ok = true; break }
+                    if (SimklApi.pollPin(this, deviceCode)) { ok = true; break }
                 }
                 runOnUiThread {
-                    codeView?.text = if (ok) "✅ Συνδέθηκες στο Trakt!" else "Ο κωδικός έληξε. Πάτα ξανά Σύνδεση Trakt."
+                    codeView?.text = if (ok) "✅ Συνδέθηκες στο Simkl!" else "Ο κωδικός έληξε. Πάτα ξανά Σύνδεση Simkl."
                     refresh()
                 }
-                LogStore.append(this, if (ok) "✅ Σύνδεση Trakt ολοκληρώθηκε." else "Η σύνδεση Trakt έληξε χωρίς επιβεβαίωση.")
+                LogStore.append(this, if (ok) "✅ Σύνδεση Simkl ολοκληρώθηκε." else "Η σύνδεση Simkl έληξε χωρίς επιβεβαίωση.")
                 if (ok) WatchTracker.retryPending(this)
             } catch (e: Throwable) {
                 runOnUiThread { codeView?.text = "Σφάλμα σύνδεσης: ${e.message}" }
-                LogStore.append(this, "Σφάλμα σύνδεσης Trakt: ${e.message}")
+                LogStore.append(this, "Σφάλμα σύνδεσης Simkl: ${e.message}")
             }
         }.start()
     }
@@ -147,7 +139,7 @@ class MainActivity : Activity() {
                 ?.contains(packageName) == true
         } catch (_: Throwable) { false }
         statusView?.text = "Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ") +
-            "  |  Trakt: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
+              |  Simkl: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
             "  |  Magenta: καταγραφή στο 80%  |  Netflix: OCR δοκιμή"
         logView?.text = LogStore.read(this)
     }

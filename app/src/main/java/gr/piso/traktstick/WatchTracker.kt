@@ -71,7 +71,7 @@ object WatchTracker {
         if (now - lastAttemptAt < 5 * 60 * 1000) return
         lastAttemptAt = now
         if (!Prefs.loggedIn(c)) {
-            LogStore.append(c, "⏳ Το «$title» έφτασε $pct%, αλλά δεν είσαι συνδεδεμένος στο Trakt. Σύνδεσου από την εφαρμογή.")
+            LogStore.append(c, "⏳ Το «$title» έφτασε $pct%, αλλά δεν είσαι συνδεδεμένος στο Simkl. Σύνδεσου από την εφαρμογή.")
             Prefs.put(c, "pending_title", title); Prefs.put(c, "pending_year", year.toString())
             Prefs.put(c, "pending_season", season.toString()); Prefs.put(c, "pending_episode", episode.toString())
             return
@@ -80,16 +80,16 @@ object WatchTracker {
         val t = title; val y = year; val s = season; val e = episode
         Thread {
             try {
-                LogStore.append(c, "🎯 Το «$t» έφτασε $pct%. Ψάχνω στο Trakt…")
-                val msg = TraktApi.markWatched(c, t, y, s, e)
+                LogStore.append(c, "🎯 Το «$t» έφτασε $pct%. Ψάχνω στο Simkl…")
+                val msg = SimklApi.markWatched(c, t, y, s, e)
                 LogStore.append(c, msg)
-                synchronized(this@WatchTracker) {
+                synchronized(WatchTracker) {
                     if (msg.startsWith("✅")) reportedKey = key
                 }
             } catch (ex: Throwable) {
-                LogStore.append(c, "Σφάλμα Trakt: ${ex.message}")
+                LogStore.append(c, "Σφάλμα Simkl: ${ex.message}")
             } finally {
-                synchronized(this@WatchTracker) { busy = false }
+                synchronized(WatchTracker) { busy = false }
             }
         }.start()
     }
@@ -98,13 +98,13 @@ object WatchTracker {
         if (t.isEmpty() || !Prefs.loggedIn(c)) return
         Thread {
             try {
-                val msg = TraktApi.markWatched(c, t,
+                val msg = SimklApi.markWatched(c, t,
                     Prefs.get(c, "pending_year").toIntOrNull() ?: 0,
                     Prefs.get(c, "pending_season").toIntOrNull() ?: 0,
                     Prefs.get(c, "pending_episode").toIntOrNull() ?: 0)
                 LogStore.append(c, msg)
                 if (msg.startsWith("✅")) Prefs.put(c, "pending_title", "")
-            } catch (ex: Throwable) { LogStore.append(c, "Σφάλμα Trakt: ${ex.message}") }
+            } catch (ex: Throwable) { LogStore.append(c, "Σφάλμα Simkl: ${ex.message}") }
         }.start()
     }
 }
