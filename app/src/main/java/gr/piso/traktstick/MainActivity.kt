@@ -139,7 +139,7 @@ class MainActivity : Activity() {
                 ?.contains(packageName) == true
         } catch (_: Throwable) { false }
         statusView?.text = "Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ") +
-              |  Simkl: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
+            "  |  Simkl: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
             "  |  Magenta: καταγραφή στο 80%  |  Netflix: OCR δοκιμή"
         logView?.text = LogStore.read(this)
     }
