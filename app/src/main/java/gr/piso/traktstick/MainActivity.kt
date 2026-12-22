@@ -1,5 +1,6 @@
 package gr.piso.traktstick
 import android.app.Activity
+import android.content.ComponentName
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -14,6 +15,7 @@ class MainActivity : Activity() {
     private var logView: TextView? = null
     private var statusView: TextView? = null
     private var codeView: TextView? = null
+    private var helpView: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val refresher = object : Runnable {
         override fun run() {
@@ -28,13 +30,21 @@ class MainActivity : Activity() {
             root.orientation = LinearLayout.VERTICAL
             root.setPadding(48, 28, 48, 28)
             root.setBackgroundColor(Color.rgb(17, 17, 17))
+            val ver = try {
+                val pi = packageManager.getPackageInfo(packageName, 0)
+                " (έκδοση ${pi.versionName}, build ${pi.versionCode})"
+            } catch (_: Throwable) { "" }
             root.addView(TextView(this).apply {
-                text = "Trakt Stick"; textSize = 28f; setTextColor(Color.WHITE)
+                text = "Trakt Stick$ver"; textSize = 28f; setTextColor(Color.WHITE)
             })
             statusView = TextView(this).apply {
                 textSize = 17f; setTextColor(Color.rgb(255, 204, 0)); setPadding(0, 8, 0, 8)
             }
             root.addView(statusView)
+            helpView = TextView(this).apply {
+                textSize = 15f; setTextColor(Color.rgb(255, 120, 120)); setPadding(0, 0, 0, 8)
+            }
+            root.addView(helpView)
             root.addView(TextView(this).apply {
                 text = "Σύνδεση Simkl: 1) Στο κινητό/υπολογιστή άνοιξε simkl.com/settings/developer και φτιάξε εφαρμογή με όνομα «Trakt Stick». 2) Αντίγραψε εδώ το Client ID. 3) Πάτα Αποθήκευση, μετά Σύνδεση Simkl και βάλε τον κωδικό που θα δείξει στο simkl.com/pin."
                 textSize = 15f; setTextColor(Color.LTGRAY)
@@ -134,13 +144,55 @@ class MainActivity : Activity() {
         super.onPause()
     }
     private fun refresh() {
-        val access = try {
-            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                ?.contains(packageName) == true
-        } catch (_: Throwable) { false }
-        statusView?.text = "Οθόνη (προσβασιμότητα): " + (if (access) "ΕΝΕΡΓΗ" else "ΟΧΙ") +
+        // Parse the enabled-services list properly: entries are flattened
+        // component names separated by ':', in either long
+        // (pkg/gr.piso.traktstick.ScreenTextService) or short (pkg/.ScreenTextService)
+        // form. A plain contains(packageName) cannot tell the states apart.
+        var enabledInSettings = false
+        var masterSwitch = false
+        try {
+            val raw = Settings.Secure.getString(
+                contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            for (entry in raw.split(':')) {
+                val cn = ComponentName.unflattenFromString(entry.trim()) ?: continue
+                if (cn.packageName == packageName &&
+                    cn.className == "gr.piso.traktstick.ScreenTextService") {
+                    enabledInSettings = true
+                }
+            }
+            masterSwitch = Settings.Secure.getInt(
+                contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+        } catch (_: Throwable) {}
+        val running = ScreenTextService.running
+        val accessText: String
+        val helpText: String
+        when {
+            running -> {
+                accessText = "ΕΝΕΡΓΗ ✅"
+                helpText = ""
+            }
+            enabledInSettings && masterSwitch -> {
+                accessText = "ΕΝΕΡΓΗ στις ρυθμίσεις, αλλά η υπηρεσία δεν τρέχει ακόμα"
+                helpText = "Η οθόνη είναι ενεργοποιημένη στις ρυθμίσεις αλλά η υπηρεσία " +
+                    "δεν έχει ξεκινήσει. Κλείσε και ξανάνοιξε την εφαρμογή. Αν μείνει έτσι, " +
+                    "τρέξε ξανά με adb τις τρεις εντολές με αυτή τη σειρά: " +
+                    "1) appops, 2) enabled_accessibility_services, 3) accessibility_enabled."
+            }
+            else -> {
+                accessText = "ΟΧΙ"
+                helpText = "Η οθόνη (προσβασιμότητα) δεν είναι ενεργοποιημένη. " +
+                    "Μετά από κάθε αναβάθμιση πρέπει να τρέξεις ξανά με adb τις τρεις " +
+                    "εντολές, με αυτή ακριβώς τη σειρά: " +
+                    "1) appops set … ACCESS_RESTRICTED_SETTINGS allow, " +
+                    "2) settings put secure enabled_accessibility_services …, " +
+                    "3) settings put secure accessibility_enabled 1. " +
+                    "Χωρίς την πρώτη εντολή οι άλλες δύο μπορεί να μη πιάσουν."
+            }
+        }
+        statusView?.text = "Οθόνη (προσβασιμότητα): " + accessText +
             "  |  Simkl: " + (if (Prefs.loggedIn(this)) "ΣΥΝΔΕΔΕΜΕΝΟ ✅" else "όχι ακόμα") +
             "  |  Magenta: καταγραφή στο 80%  |  Netflix: OCR δοκιμή"
+        helpView?.text = helpText
         logView?.text = LogStore.read(this)
     }
 }

@@ -23,13 +23,16 @@
 Το Client ID και το token μένουν μόνο στη συσκευή.
 
 ## Άδειες στο στικ (adb)
-Το Android TV κρύβει τις ρυθμίσεις, οπότε μπαίνουν με adb από το κινητό:
+Το Android TV κρύβει τις ρυθμίσεις, οπότε μπαίνουν με adb από το κινητό.
+**Μετά από κάθε αναβάθμιση της εφαρμογής τρέξε ξανά και τις τρεις πρώτες
+εντολές, με αυτή ακριβώς τη σειρά** (πρώτα το `appops`, αλλιώς οι άλλες δύο
+μπορεί να μη πιάσουν και η εφαρμογή θα δείχνει «Οθόνη: ΟΧΙ»):
 
 ```
 appops set gr.piso.traktstick2 ACCESS_RESTRICTED_SETTINGS allow
 settings put secure enabled_accessibility_services gr.piso.traktstick2/gr.piso.traktstick.ScreenTextService
 settings put secure accessibility_enabled 1
-cmd notification allow_listener gr.piso.traktstick2/gr.piso.traktstick2.WatchListenerService
+cmd notification allow_listener gr.piso.traktstick2/gr.piso.traktstick.WatchListenerService
 ```
 
 Αν η εγκατάσταση μπλοκάρει σιωπηλά, κλείσε προσωρινά το Play Protect

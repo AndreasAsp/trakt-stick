@@ -12,6 +12,7 @@ object WatchTracker {
     private var reportedKey = ""
     private var lastAttemptAt = 0L
     private var busy = false
+    private var lastLoggedPosMin = -1
 
     private fun greekToSec(s: String): Int {
         var total = 0
@@ -41,13 +42,16 @@ object WatchTracker {
                 val dur = greekToSec(m.groupValues[3])
                 if (newTitle.isEmpty() || dur <= 0) continue
                 if (newTitle != title) {
-                    title = newTitle; reportedKey = ""
+                    title = newTitle; reportedKey = ""; lastLoggedPosMin = -1
                     LogStore.append(c, "▶️ Ξεκίνησε στη Magenta: «$title» διάρκεια ${dur / 60} λεπτά")
                 }
                 durationSec = dur; lastPosSec = pos; lastPosAt = System.currentTimeMillis()
                 playing = t.contains("Παίζει")
                 val pct = if (dur > 0) pos * 100 / dur else 0
-                LogStore.append(c, "Θέση «$title»: ${pos / 60}/${dur / 60} λεπτά ($pct%)")
+                if (pos / 60 != lastLoggedPosMin) {
+                    lastLoggedPosMin = pos / 60
+                    LogStore.append(c, "Θέση «$title»: ${pos / 60}/${dur / 60} λεπτά ($pct%)")
+                }
                 check(c, pos)
                 return
             }
