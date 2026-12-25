@@ -99,29 +99,37 @@ class MainActivity : Activity() {
             } catch (_: Throwable) {}
         }
     }
+    @Volatile private var loginRunning = false
     private fun startDeviceLogin() {
+        if (loginRunning) return
         if (Prefs.clientId(this).isEmpty()) {
             codeView?.text = "Βάλε πρώτα το Client ID και πάτα Αποθήκευση."
             return
         }
+        loginRunning = true
         codeView?.text = "Ζητάω κωδικό από το Simkl…"
         Thread {
             try {
-                val j = SimklApi.pinCode(this)
+                val j = SimklApi.deviceCode(this)
                 val userCode = j.optString("user_code")
-                val deviceCode = j.optString("user_code")
-                val url = j.optString("verification_url", "https://simkl.com/pin")
-                val interval = maxOf(5, j.optInt("interval", 5))
-                val expires = j.optInt("expires_in", 600)
+                val deviceCode = j.optString("device_code")
+                val url = j.optString("verification_uri",
+                    j.optString("verification_url", "https://simkl.com/pin"))
+                var interval = maxOf(5, j.optInt("interval", 5))
+                val expires = j.optInt("expires_in", 900)
                 runOnUiThread {
-                    codeView?.text = "Άνοιξε $url και βάλε κωδικό: $userCode"
+                    codeView?.text = "Άνοιξε στο κινητό: $url\nκαι βάλε κωδικό: $userCode"
                 }
                 LogStore.append(this, "Simkl κωδικός σύνδεσης: $userCode στο $url")
                 val deadline = System.currentTimeMillis() + expires * 1000L
                 var ok = false
                 while (System.currentTimeMillis() < deadline) {
                     Thread.sleep(interval * 1000L)
-                    if (SimklApi.pollPin(this, deviceCode)) { ok = true; break }
+                    when (SimklApi.pollDevice(this, deviceCode)) {
+                        "ok" -> { ok = true; break }
+                        "slow_down" -> interval += 5
+                        "expired" -> break
+                    }
                 }
                 runOnUiThread {
                     codeView?.text = if (ok) "✅ Συνδέθηκες στο Simkl!" else "Ο κωδικός έληξε. Πάτα ξανά Σύνδεση Simkl."
@@ -132,6 +140,8 @@ class MainActivity : Activity() {
             } catch (e: Throwable) {
                 runOnUiThread { codeView?.text = "Σφάλμα σύνδεσης: ${e.message}" }
                 LogStore.append(this, "Σφάλμα σύνδεσης Simkl: ${e.message}")
+            } finally {
+                loginRunning = false
             }
         }.start()
     }
